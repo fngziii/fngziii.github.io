@@ -2366,19 +2366,33 @@
         document.getElementById("apiDrawDateBadge").innerText = (drawResult && drawResult.drawDateLabel) ? drawResult.drawDateLabel : "";
     }
 
-    function parseSanookCheckMarkdown(md, defaultDateLabel) {
-        const clean = md.replace(/\*/g, " ");
+    function parseSanookCheckMarkdown(md, defaultDateLabel, archiveFirst) {
+        // ลบลิงก์และ URL รูปภาพออกก่อน เพื่อไม่ให้เลขในชื่อไฟล์รูป (เช่น .../821872.jpg) ถูกจับเป็นเลขรางวัล
+        const clean = md
+            .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+            .replace(/\(https?:\/\/[^)]+\)/g, " ")
+            .replace(/https?:\/\/\S+/g, " ")
+            .replace(/\*/g, " ");
+
+        // ยึดจุดเริ่มต้นที่ตารางผลสลากจริง ("รางวัลที่ 1 รางวัลละ 6,000,000 บาท" หรือ "รางวัลที่ 1" ตัวสุดท้ายก่อน "เลขหน้า 3 ตัว")
+        let tableStart = clean.search(/รางวัลที่\s*1\s*รางวัลละ\s*6,000,000\s*บาท/);
+        if (tableStart === -1) {
+            const f3Idx = clean.indexOf("เลขหน้า 3 ตัว");
+            tableStart = f3Idx !== -1 ? clean.lastIndexOf("รางวัลที่ 1", f3Idx) : clean.indexOf("รางวัลที่ 1");
+        }
+        const tableClean = tableStart !== -1 ? clean.slice(tableStart) : clean;
+
         const sliceBetween = (startKw, endKw) => {
-            const sIdx = clean.indexOf(startKw);
+            const sIdx = tableClean.indexOf(startKw);
             if (sIdx === -1) return "";
-            const afterStart = clean.slice(sIdx + startKw.length);
+            const afterStart = tableClean.slice(sIdx + startKw.length);
             const bahtIdx = afterStart.indexOf("บาท");
             const body = bahtIdx !== -1 ? afterStart.slice(bahtIdx + 3) : afterStart;
             const eIdx = endKw ? body.indexOf(endKw) : -1;
             return eIdx !== -1 ? body.slice(0, eIdx) : body.slice(0, 1500);
         };
 
-        const first = (sliceBetween("รางวัลที่ 1", "เลขหน้า 3 ตัว").match(/\b\d{6}\b/g) || []).slice(0, 1);
+        let first = (sliceBetween("รางวัลที่ 1", "เลขหน้า 3 ตัว").match(/\b\d{6}\b/g) || []).slice(0, 1);
         const front3 = (sliceBetween("เลขหน้า 3 ตัว", "เลขท้าย 3 ตัว").match(/\b\d{3}\b/g) || []).slice(0, 2);
         const back3 = (sliceBetween("เลขท้าย 3 ตัว", "เลขท้าย 2 ตัว").match(/\b\d{3}\b/g) || []).slice(0, 2);
         const last2 = (sliceBetween("เลขท้าย 2 ตัว", "รางวัลข้างเคียง").match(/\b\d{2}\b/g) || []).slice(0, 1);
@@ -2387,6 +2401,26 @@
         const third = (sliceBetween("รางวัลที่ 3", "รางวัลที่ 4").match(/\b\d{6}\b/g) || []).slice(0, 10);
         const fourth = (sliceBetween("รางวัลที่ 4", "รางวัลที่ 5").match(/\b\d{6}\b/g) || []).slice(0, 50);
         const fifth = (sliceBetween("รางวัลที่ 5", "ตรวจหวยย้อนหลัง").match(/\b\d{6}\b/g) || []).slice(0, 100);
+
+        // ตรวจสอบความถูกต้องของรางวัลที่ 1 เทียบกับข้างเคียงรางวัลที่ 1 และเลขจากหน้า archive
+        if (near1.length === 2) {
+            const n0 = parseInt(near1[0], 10);
+            const n1 = parseInt(near1[1], 10);
+            const isValidAdj = (numStr) => {
+                if (!numStr || !/^\d{6}$/.test(numStr)) return false;
+                const v = parseInt(numStr, 10);
+                return Math.abs(v - n0) === 1 || Math.abs(v - n1) === 1;
+            };
+            if (!isValidAdj(first[0])) {
+                if (isValidAdj(archiveFirst)) {
+                    first = [archiveFirst];
+                } else if (Math.abs(n1 - n0) === 2) {
+                    first = [String(Math.min(n0, n1) + 1).padStart(6, "0")];
+                }
+            }
+        } else if ((!first[0] || !/^\d{6}$/.test(first[0])) && archiveFirst) {
+            first = [archiveFirst];
+        }
 
         return {
             drawDateLabel: defaultDateLabel || "งวดล่าสุด",
@@ -2413,7 +2447,7 @@
 
             try {
                 const archiveRes = await fetch("https://r.jina.ai/https://news.sanook.com/lotto/archive/", {
-                    headers: { "Accept": "application/json" }
+                    headers: { "Accept": "application/json", "X-No-Cache": "true" }
                 });
                 if (archiveRes.ok) {
                     const archiveJson = await archiveRes.json();
@@ -2424,16 +2458,17 @@
 
                     if (match) {
                         const dateLabel = "งวด " + match[1].trim();
+                        const archiveFirst = match[2];
                         const drawId = match[3];
 
                         const detailRes = await fetch(`https://r.jina.ai/https://news.sanook.com/lotto/check/${drawId}/`, {
-                            headers: { "Accept": "application/json" }
+                            headers: { "Accept": "application/json", "X-No-Cache": "true" }
                         });
                         if (detailRes.ok) {
                             const detailJson = await detailRes.json();
                             const detailMd = (detailJson && detailJson.data && detailJson.data.content) ? detailJson.data.content : "";
                             if (detailMd) {
-                                parsedResult = parseSanookCheckMarkdown(detailMd, dateLabel);
+                                parsedResult = parseSanookCheckMarkdown(detailMd, dateLabel, archiveFirst);
                             }
                         }
                     }
