@@ -375,22 +375,69 @@
 
 <!-- 4. Modal: บิลเรียกเก็บเงินรายคน + ปุ่มรับเงินครบทั้งบิล -->
 <div class="modal fade" id="personModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg" style="border-radius: 24px;">
-            <div class="modal-header border-bottom-0 px-4 pt-4">
+            <div class="modal-header border-bottom-0 px-4 pt-4 pb-2">
                 <h5 class="modal-title fw-bold text-dark"><i class="fas fa-file-invoice text-warning me-2"></i> บิลเรียกเก็บเงิน (ค้างจ่าย)</h5>
                 <button class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body px-4">
-                <select id="personSelect" class="form-select form-select-lg mb-3" onchange="renderPersonSummary()" style="border-radius: 12px; border: 2px solid #e2e8f0;"></select>
-                <pre id="personSummaryText" class="p-3 border-0 shadow-sm text-dark mb-0"></pre>
+            <div class="modal-body px-4 pt-2">
+                <select id="personSelect" class="form-select form-select-lg mb-2" onchange="renderPersonSummary()" style="border-radius: 12px; border: 2px solid #e2e8f0;"></select>
+
+                <!-- ตัวเลือกรวมยอดข้ามแผง (แสดงเมื่อพบลูกค้าชื่อเดียวกันค้างอยู่แผง 00-99) -->
+                <div id="combineOtherBoardWrap" class="d-none mb-2 p-2 px-3 rounded-3 border" style="background: #fdf2f8; border-color: #f9a8d4 !important;">
+                    <div class="form-check m-0 d-flex align-items-center gap-2">
+                        <input class="form-check-input mt-0" type="checkbox" id="chkCombineOtherBoard" checked onchange="renderPersonSummary()" style="width: 1.15em; height: 1.15em; cursor: pointer;">
+                        <label class="form-check-label fw-bold small" for="chkCombineOtherBoard" id="combineOtherBoardLabel" style="color: #9d174d; cursor: pointer;">
+                            รวมยอดแผง 00-99 ด้วย
+                        </label>
+                    </div>
+                </div>
+
+                <!-- แถบเลือกโหมดดูบิล (รูป / ข้อความ) และสไตล์บิล (เรียบหรู / น่ารัก) -->
+                <div id="personBillControls" class="d-none d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-primary fw-bold" id="btnModeBillImage" onclick="setPersonBillViewMode('image')">
+                            <i class="fas fa-qrcode me-1"></i> รูปบิล + QR
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary fw-bold" id="btnModeBillText" onclick="setPersonBillViewMode('text')">
+                            <i class="fas fa-align-left me-1"></i> ข้อความ
+                        </button>
+                    </div>
+                    <div class="btn-group btn-group-sm" id="personThemeGroup" role="group">
+                        <button type="button" class="btn btn-dark fw-bold" id="btnThemeClassic" onclick="setPersonBillTheme('classic')">เรียบหรู</button>
+                        <button type="button" class="btn btn-outline-danger fw-bold" id="btnThemeCute" onclick="setPersonBillTheme('cute')">น่ารัก 🐱</button>
+                    </div>
+                </div>
+
+                <div id="personBillEmptyState" class="p-4 text-center text-muted bg-light rounded-4 border">
+                    กรุณาเลือกลูกค้าจากเมนูด้านบนครับ...
+                </div>
+
+                <div id="personBillImageWrap" class="d-none">
+                    <canvas id="personBillCanvas" style="width: 100%; height: auto; display: block; border-radius: 16px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1); border: 1px solid #e2e8f0;"></canvas>
+                </div>
+
+                <pre id="personSummaryText" class="d-none p-3 border-0 shadow-sm text-dark mb-0"></pre>
             </div>
-            <div class="modal-footer border-top-0 px-4 pb-4 d-grid gap-2">
-                <button class="btn btn-primary w-100 py-3 fw-bold rounded-btn fs-6 shadow-sm" id="btnCopyPersonBill" onclick="copyPersonSummary()">
-                    <i class="fas fa-copy me-2"></i> 1. คัดลอกบิลส่งลูกค้า
+            <div class="modal-footer border-top-0 px-4 pb-4 pt-2 d-grid gap-2">
+                <div class="row g-2 d-none" id="personImageActionRow">
+                    <div class="col-6">
+                        <button class="btn btn-primary w-100 py-2 fw-bold rounded-btn shadow-sm" onclick="copyPersonBillImage()">
+                            <i class="fas fa-copy me-1"></i> ก๊อปปี้รูปบิล
+                        </button>
+                    </div>
+                    <div class="col-6">
+                        <button class="btn btn-info text-white w-100 py-2 fw-bold rounded-btn shadow-sm" onclick="shareOrDownloadPersonBillImage()">
+                            <i class="fas fa-share-alt me-1"></i> บันทึก / แชร์รูป
+                        </button>
+                    </div>
+                </div>
+                <button class="btn btn-outline-secondary w-100 py-2 fw-bold rounded-btn d-none" id="btnCopyPersonBill" onclick="copyPersonSummary()">
+                    <i class="fas fa-align-left me-2"></i> คัดลอกเป็นข้อความ
                 </button>
                 <button class="btn btn-success w-100 py-3 fw-bold rounded-btn fs-6 shadow-sm d-none" id="btnMarkPersonPaid" onclick="markPersonAllPaid()">
-                    <i class="fas fa-check-double me-2"></i> 2. รับเงินครบแล้ว (เปลี่ยนเป็นจ่ายแล้วทั้งบิล)
+                    <i class="fas fa-check-double me-2"></i> รับเงินครบแล้ว (เปลี่ยนเป็นจ่ายแล้วทั้งบิล)
                 </button>
             </div>
         </div>
@@ -685,6 +732,31 @@
     let lastLocalUpdateStamp = "";
     let selectedTicketIndices = new Set();
 
+    // ข้อมูลข้ามแผง (00-99) สำหรับรวมบิล 2 แผง และตั้งค่ารูปบิล + QR
+    const OTHER_BOARD_PRICE = 50;
+    let otherBoardTickets = [];
+    let otherBoardPeriod = "";
+    let personBillViewMode = "image"; // "image" | "text"
+    let personBillTheme = localStorage.getItem("lottoBillTheme") || "classic"; // "classic" | "cute"
+    let lastBillSelectedCustomer = "";
+
+    const billQrImgObj = new Image();
+    billQrImgObj.src = "qr-gsb.png";
+    const billCatImgObj = new Image();
+    billCatImgObj.src = "icon-180.png";
+    billQrImgObj.onload = () => {
+        const modalEl = document.getElementById("personModal");
+        if (modalEl && modalEl.classList.contains("show")) renderPersonSummary();
+    };
+    billCatImgObj.onload = () => {
+        const modalEl = document.getElementById("personModal");
+        if (modalEl && modalEl.classList.contains("show")) renderPersonSummary();
+    };
+
+    function normalizeCustomerKey(name) {
+        return String(name || "").replace(/\s+/g, "").trim().toLowerCase();
+    }
+
     // Bootstrap Modal Instances
     let setupModalInstance;
     let editTicketModalInstance;
@@ -825,6 +897,34 @@
             console.error("Firebase Realtime Listener Error:", error);
             updateCloudBadge("offline", "ออฟไลน์");
         });
+
+        // ดึงข้อมูลแผง 00-99 แบบเรียลไทม์สำหรับรวมบิล 2 แผง
+        try {
+            firebase.database().ref("lotto/tickets").on("value", (snap) => {
+                const val = snap.val();
+                const arr = [];
+                if (val && typeof val === "object") {
+                    for (let i = 0; i < 100; i++) {
+                        const num = i.toString().padStart(2, "0");
+                        if (val[num]) {
+                            arr.push({
+                                number: num,
+                                customer: String(val[num].customer || "").trim(),
+                                isPaid: Boolean(val[num].isPaid)
+                            });
+                        }
+                    }
+                }
+                otherBoardTickets = arr;
+                const modalEl = document.getElementById("personModal");
+                if (modalEl && modalEl.classList.contains("show")) renderPersonSummary();
+            });
+            firebase.database().ref("lotto/meta/drawDate").on("value", (snap) => {
+                otherBoardPeriod = String(snap.val() || "").trim();
+            });
+        } catch (err) {
+            console.error("00-99 cross-sync listener error:", err);
+        }
     }
 
     function sortTicketsArray(arr) {
@@ -1507,45 +1607,646 @@
         showToast(`บันทึก "${customerName}" จำนวน ${updatedCount} คู่ (${isPaid ? 'รับเงินแล้ว' : 'รอโอน'}) เรียบร้อย!`);
     }
 
-    // --- ระบบบิลเรียกเก็บเงิน & ปุ่มรับเงินครบทั้งบิล ---
+    // --- ระบบบิลเรียกเก็บเงิน & สร้างรูปบิลพร้อม QR + รวมบิล 2 แผง ---
+    let billFontsChecked = false;
+
+    function roundedRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+    }
+
+    function setPersonBillViewMode(mode) {
+        personBillViewMode = (mode === "text") ? "text" : "image";
+        renderPersonSummary();
+    }
+
+    function setPersonBillTheme(theme) {
+        personBillTheme = (theme === "cute") ? "cute" : "classic";
+        localStorage.setItem("lottoBillTheme", personBillTheme);
+        personBillViewMode = "image";
+        renderPersonSummary();
+    }
+
+    function updatePersonBillControlsUI() {
+        const btnImg = document.getElementById("btnModeBillImage");
+        const btnTxt = document.getElementById("btnModeBillText");
+        const themeGrp = document.getElementById("personThemeGroup");
+        const btnClassic = document.getElementById("btnThemeClassic");
+        const btnCute = document.getElementById("btnThemeCute");
+        const imgWrap = document.getElementById("personBillImageWrap");
+        const txtPre = document.getElementById("personSummaryText");
+
+        if (personBillViewMode === "image") {
+            btnImg.className = "btn btn-primary fw-bold";
+            btnTxt.className = "btn btn-outline-secondary fw-bold";
+            themeGrp.classList.remove("d-none");
+            imgWrap.classList.remove("d-none");
+            txtPre.classList.add("d-none");
+        } else {
+            btnImg.className = "btn btn-outline-secondary fw-bold";
+            btnTxt.className = "btn btn-primary fw-bold";
+            themeGrp.classList.add("d-none");
+            imgWrap.classList.add("d-none");
+            txtPre.classList.remove("d-none");
+        }
+
+        if (personBillTheme === "cute") {
+            btnClassic.className = "btn btn-outline-dark fw-bold";
+            btnCute.className = "btn btn-danger fw-bold";
+        } else {
+            btnClassic.className = "btn btn-dark fw-bold";
+            btnCute.className = "btn btn-outline-danger fw-bold";
+        }
+    }
+
     function showPersonSummary() {
         const names = [...new Set(tickets.filter(t => t.customer && !t.isPaid).map(t => t.customer))];
         const personSelect = document.getElementById("personSelect");
 
         personSelect.innerHTML = `<option value="">-- เลือกลูกค้าที่ต้องการเรียกเก็บ (${names.length} คน) --</option>`;
-        names.forEach(n => personSelect.innerHTML += `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`);
+        names.forEach(n => {
+            const key = normalizeCustomerKey(n);
+            const otherCount = otherBoardTickets.filter(t => t.customer && !t.isPaid && normalizeCustomerKey(t.customer) === key).length;
+            const suffix = otherCount > 0 ? ` (+ 00-99 อีก ${otherCount} เลข)` : "";
+            personSelect.innerHTML += `<option value="${escapeHtml(n)}">${escapeHtml(n + suffix)}</option>`;
+        });
 
-        document.getElementById("personSummaryText").innerText = names.length > 0
+        lastBillSelectedCustomer = "";
+        document.getElementById("combineOtherBoardWrap").classList.add("d-none");
+        document.getElementById("personBillControls").classList.add("d-none");
+        document.getElementById("personBillImageWrap").classList.add("d-none");
+        document.getElementById("personSummaryText").classList.add("d-none");
+        document.getElementById("personImageActionRow").classList.add("d-none");
+        document.getElementById("btnCopyPersonBill").classList.add("d-none");
+        document.getElementById("btnMarkPersonPaid").classList.add("d-none");
+
+        const emptyEl = document.getElementById("personBillEmptyState");
+        emptyEl.classList.remove("d-none");
+        emptyEl.innerText = names.length > 0
             ? "กรุณาเลือกลูกค้าจากเมนูด้านบนครับ..."
             : "🎉 ไม่มีลูกค้าค้างจ่ายในขณะนี้ครับ!";
-        document.getElementById("btnMarkPersonPaid").classList.add("d-none");
         personModalInstance.show();
     }
 
     function renderPersonSummary() {
         const name = document.getElementById("personSelect").value;
         const personSummaryText = document.getElementById("personSummaryText");
+        const emptyEl = document.getElementById("personBillEmptyState");
+        const controlsEl = document.getElementById("personBillControls");
+        const combineWrap = document.getElementById("combineOtherBoardWrap");
+        const chkCombine = document.getElementById("chkCombineOtherBoard");
+        const combineLabel = document.getElementById("combineOtherBoardLabel");
+        const imageActionRow = document.getElementById("personImageActionRow");
+        const btnCopyText = document.getElementById("btnCopyPersonBill");
         const btnMarkPaid = document.getElementById("btnMarkPersonPaid");
 
         if (!name) {
-            personSummaryText.innerText = "กรุณาเลือกลูกค้าจากเมนูด้านบนครับ...";
+            lastBillSelectedCustomer = "";
+            combineWrap.classList.add("d-none");
+            controlsEl.classList.add("d-none");
+            document.getElementById("personBillImageWrap").classList.add("d-none");
+            personSummaryText.classList.add("d-none");
+            imageActionRow.classList.add("d-none");
+            btnCopyText.classList.add("d-none");
             btnMarkPaid.classList.add("d-none");
+            emptyEl.classList.remove("d-none");
+            emptyEl.innerText = "กรุณาเลือกลูกค้าจากเมนูด้านบนครับ...";
             return;
         }
 
         const items = tickets.filter(t => t.customer === name && !t.isPaid);
+        const key = normalizeCustomerKey(name);
+        const otherItems = otherBoardTickets.filter(t => t.customer && !t.isPaid && normalizeCustomerKey(t.customer) === key);
+
+        if (otherItems.length > 0) {
+            combineWrap.classList.remove("d-none");
+            if (lastBillSelectedCustomer !== name) {
+                chkCombine.checked = true;
+                lastBillSelectedCustomer = name;
+            }
+            const otherTotal = otherItems.length * OTHER_BOARD_PRICE;
+            combineLabel.innerText = `รวมยอดแผง 00-99 ด้วย (${otherItems.length} เลข = ฿${otherTotal.toLocaleString()})`;
+        } else {
+            combineWrap.classList.add("d-none");
+            lastBillSelectedCustomer = name;
+        }
+
+        const includeOther = otherItems.length > 0 && chkCombine.checked;
+        const activeOtherItems = includeOther ? otherItems : [];
+
+        const primaryTotal = items.length * PRICE_PER_PAIR;
+        const secondaryTotal = activeOtherItems.length * OTHER_BOARD_PRICE;
+        const grandTotal = primaryTotal + secondaryTotal;
+
         let txt = `🧾 สรุปยอดคุณ ${name} (${periodName})\n`;
         txt += `━━━━━━━━━━━━━━━━━━━\n`;
-        txt += `เลขที่สั่งซื้อ (ชุดละ 2 ใบ):\n`;
-        items.forEach(i => txt += `🎟️ ${i.number}\n`);
-        txt += `━━━━━━━━━━━━━━━━━━━\n`;
-        txt += `รวมทั้งหมด: ${items.length} ชุด\n`;
-        txt += `💰 ยอดที่ต้องโอน: ${(items.length * PRICE_PER_PAIR).toLocaleString()} บาท\n\n`;
+        if (includeOther) {
+            txt += `🎟️ หวย 6 หลัก (${items.length} ชุด = ฿${primaryTotal.toLocaleString()}):\n`;
+            items.forEach(i => txt += `• ${i.number}\n`);
+            txt += `\n🎯 หวย 00-99 (${activeOtherItems.length} เลข = ฿${secondaryTotal.toLocaleString()}):\n`;
+            txt += `${activeOtherItems.map(i => i.number).join(", ")}\n`;
+            txt += `━━━━━━━━━━━━━━━━━━━\n`;
+            txt += `รวม 2 แผง: 6 หลัก ${items.length} ชุด + 00-99 ${activeOtherItems.length} เลข\n`;
+        } else {
+            txt += `เลขที่สั่งซื้อ (ชุดละ 2 ใบ):\n`;
+            items.forEach(i => txt += `🎟️ ${i.number}\n`);
+            txt += `━━━━━━━━━━━━━━━━━━━\n`;
+            txt += `รวมทั้งหมด: ${items.length} ชุด\n`;
+        }
+        txt += `💰 ยอดที่ต้องโอน: ${grandTotal.toLocaleString()} บาท\n\n`;
         txt += `${BANK_INFO}`;
 
         personSummaryText.innerText = txt;
+
+        emptyEl.classList.add("d-none");
+        controlsEl.classList.remove("d-none");
+        imageActionRow.classList.remove("d-none");
+        btnCopyText.classList.remove("d-none");
+        updatePersonBillControlsUI();
+
+        renderPersonBillCanvas(name, items, activeOtherItems, grandTotal);
+
         btnMarkPaid.classList.remove("d-none");
-        btnMarkPaid.innerHTML = `<i class="fas fa-check-double me-2"></i> รับเงินคุณ "${name}" ครบแล้ว (${items.length} ชุด = ฿${(items.length * PRICE_PER_PAIR).toLocaleString()})`;
+        btnMarkPaid.innerHTML = includeOther
+            ? `<i class="fas fa-check-double me-2"></i> รับเงินคุณ "${escapeHtml(name)}" ครบทั้ง 2 แผง (รวม ฿${grandTotal.toLocaleString()})`
+            : `<i class="fas fa-check-double me-2"></i> รับเงินคุณ "${escapeHtml(name)}" ครบแล้ว (${items.length} ชุด = ฿${grandTotal.toLocaleString()})`;
+    }
+
+    function renderPersonBillCanvas(name, items6, items2, grandTotal) {
+        const canvas = document.getElementById("personBillCanvas");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        const isCute = (personBillTheme === "cute");
+
+        if (!billFontsChecked && document.fonts && document.fonts.ready) {
+            billFontsChecked = true;
+            document.fonts.ready.then(() => {
+                const modalEl = document.getElementById("personModal");
+                if (modalEl && modalEl.classList.contains("show")) renderPersonSummary();
+            });
+        }
+
+        const W = 800;
+        const margin = 28;
+        const cardW = W - margin * 2; // 744
+        const padX = 28;
+        const contentX = margin + padX; // 56
+        const contentW = cardW - padX * 2; // 688
+
+        // คำนวณความสูงแต่ละส่วนอัตโนมัติ
+        const headerH = 140;
+        const gapAfterHeader = 22;
+
+        // กริด 6 หลัก (3 คอลัมน์)
+        const cols6 = 3;
+        const rows6 = Math.ceil(items6.length / cols6);
+        const chip6H = 48;
+        const gap6Y = 12;
+        const sec6H = items6.length > 0 ? (38 + rows6 * chip6H + Math.max(0, rows6 - 1) * gap6Y + 20) : 0;
+
+        // กริด 00-99 (5 คอลัมน์, เฉพาะเมื่อรวมยอด 2 แผง)
+        const cols2 = 5;
+        const rows2 = Math.ceil(items2.length / cols2);
+        const chip2H = 46;
+        const gap2Y = 10;
+        const sec2H = items2.length > 0 ? (38 + rows2 * chip2H + Math.max(0, rows2 - 1) * gap2Y + 20) : 0;
+
+        const totalBoxH = 98;
+        const dividerH = 38;
+        const payRowH = 308;
+        const bottomPadH = isCute ? 54 : 26;
+
+        const cardH = headerH + gapAfterHeader + sec6H + sec2H + totalBoxH + dividerH + payRowH + bottomPadH;
+        const H = margin * 2 + cardH;
+
+        canvas.width = W;
+        canvas.height = H;
+
+        const outerBg = isCute ? "#FFF1F2" : "#F1F5F9";
+        ctx.fillStyle = outerBg;
+        ctx.fillRect(0, 0, W, H);
+
+        // เงาและการ์ดหลัก
+        ctx.save();
+        ctx.shadowColor = isCute ? "rgba(219, 39, 119, 0.10)" : "rgba(15, 23, 42, 0.09)";
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 6;
+        roundedRectPath(ctx, margin, margin, cardW, cardH, 26);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        ctx.restore();
+
+        roundedRectPath(ctx, margin, margin, cardW, cardH, 26);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = isCute ? "#FBCFE8" : "#E2E8F0";
+        ctx.stroke();
+
+        // วาดหัวบิล (clip เฉพาะขอบการ์ด)
+        ctx.save();
+        roundedRectPath(ctx, margin, margin, cardW, cardH, 26);
+        ctx.clip();
+
+        const hdrGrad = ctx.createLinearGradient(margin, margin, margin + cardW, margin + headerH);
+        if (isCute) {
+            hdrGrad.addColorStop(0, "#EC4899");
+            hdrGrad.addColorStop(1, "#FB7185");
+        } else {
+            hdrGrad.addColorStop(0, "#1E3A8A");
+            hdrGrad.addColorStop(1, "#2563EB");
+        }
+        ctx.fillStyle = hdrGrad;
+        ctx.fillRect(margin, margin, cardW, headerH);
+
+        // ลวดลายพื้นหลังหัวบิลแบบน่ารัก
+        if (isCute) {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+            [[margin + 580, margin + 28, 38], [margin + 675, margin + 108, 52], [margin + 470, margin + 122, 24], [margin + 40, margin + 125, 28]].forEach(([cx, cy, cr]) => {
+                ctx.beginPath();
+                ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+        ctx.restore();
+
+        // ป้ายงวดมุมขวาบน
+        const badgeText = periodName || "งวดปัจจุบัน";
+        ctx.font = "800 20px 'Sarabun', sans-serif";
+        const badgeTextW = ctx.measureText(badgeText).width;
+        const badgeW = badgeTextW + 32;
+        const badgeH = 38;
+        const badgeX = margin + cardW - padX - badgeW;
+        const badgeY = margin + 22;
+
+        roundedRectPath(ctx, badgeX, badgeY, badgeW, badgeH, 19);
+        ctx.fillStyle = isCute ? "#FFF1F2" : "#DBEAFE";
+        ctx.fill();
+        ctx.fillStyle = isCute ? "#BE185D" : "#1E3A8A";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + badgeH / 2 + 1);
+
+        // ข้อความหัวบิล + แมวนำโชค (ในโหมดน่ารัก)
+        let titleStartX = contentX;
+        if (isCute) {
+            const catSize = 76;
+            const catX = contentX;
+            const catY = margin + 32;
+            const cx = catX + catSize / 2;
+            const cy = catY + catSize / 2;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, catSize / 2 + 3, 0, Math.PI * 2);
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx, cy, catSize / 2, 0, Math.PI * 2);
+            ctx.clip();
+            if (billCatImgObj.complete && billCatImgObj.naturalWidth > 0) {
+                ctx.drawImage(billCatImgObj, catX, catY, catSize, catSize);
+            } else {
+                ctx.fillStyle = "#FDF2F8";
+                ctx.fillRect(catX, catY, catSize, catSize);
+            }
+            ctx.restore();
+            titleStartX = contentX + catSize + 18;
+        }
+
+        const headerMaxW = badgeX - titleStartX - 14;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "800 27px 'Sarabun', sans-serif";
+        ctx.fillText(isCute ? "สรุปยอดชำระเงิน ✨" : "สรุปยอดชำระเงิน", titleStartX, margin + 52, headerMaxW);
+
+        ctx.font = "600 22px 'Sarabun', sans-serif";
+        ctx.fillStyle = isCute ? "#FFE4E6" : "#BFDBFE";
+        const prefixLabel = "ลูกค้า:";
+        ctx.fillText(prefixLabel, titleStartX, margin + 104);
+        const prefixW = ctx.measureText(prefixLabel).width + 10;
+
+        ctx.font = "800 34px 'Sarabun', sans-serif";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText("คุณ " + name, titleStartX + prefixW, margin + 106, (margin + cardW - padX) - (titleStartX + prefixW));
+
+        let yCur = margin + headerH + gapAfterHeader;
+
+        // 1) ส่วนเลขหวย 6 หลัก
+        if (items6.length > 0) {
+            ctx.textAlign = "left";
+            ctx.font = "800 22px 'Sarabun', sans-serif";
+            ctx.fillStyle = isCute ? "#9D174D" : "#334155";
+            ctx.fillText(`หวย 6 หลัก (ชุดละ ${PRICE_PER_PAIR} บ.) • ${items6.length} ชุด`, contentX, yCur + 22);
+
+            if (items2.length > 0) {
+                ctx.textAlign = "right";
+                ctx.fillStyle = isCute ? "#DB2777" : "#2563EB";
+                ctx.fillText(`฿${(items6.length * PRICE_PER_PAIR).toLocaleString()}`, contentX + contentW, yCur + 22);
+            }
+            yCur += 38;
+
+            const gap6X = 12;
+            const chip6W = (contentW - gap6X * (cols6 - 1)) / cols6;
+            ctx.font = "800 26px 'Sarabun', sans-serif";
+
+            items6.forEach((item, idx) => {
+                const r = Math.floor(idx / cols6);
+                const c = idx % cols6;
+                const x0 = contentX + c * (chip6W + gap6X);
+                const y0 = yCur + r * (chip6H + gap6Y);
+
+                roundedRectPath(ctx, x0, y0, chip6W, chip6H, 12);
+                ctx.fillStyle = isCute ? "#FFF5F7" : "#F8FAFC";
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = isCute ? "#FBCFE8" : "#CBD5E1";
+                ctx.stroke();
+
+                const numStr = String(item.number || "");
+                const p4 = numStr.slice(0, 4);
+                const p2 = numStr.slice(4);
+                const fullW = ctx.measureText(numStr).width;
+                const p4W = ctx.measureText(p4).width;
+                const nx = x0 + (chip6W - fullW) / 2;
+                const ny = y0 + chip6H / 2 + 1;
+
+                ctx.textAlign = "left";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = isCute ? "#334155" : "#1E293B";
+                ctx.fillText(p4, nx, ny);
+                ctx.fillStyle = isCute ? "#DB2777" : "#2563EB";
+                ctx.fillText(p2, nx + p4W, ny);
+            });
+
+            yCur += rows6 * chip6H + Math.max(0, rows6 - 1) * gap6Y + 20;
+        }
+
+        // 2) ส่วนเลขหวย 00-99 (เมื่อเลือกรวมยอด 2 แผง)
+        if (items2.length > 0) {
+            ctx.textAlign = "left";
+            ctx.textBaseline = "alphabetic";
+            ctx.font = "800 22px 'Sarabun', sans-serif";
+            ctx.fillStyle = isCute ? "#7E22CE" : "#1E40AF";
+            ctx.fillText(`หวย 00-99 (เลขละ ${OTHER_BOARD_PRICE} บ.) • ${items2.length} เลข`, contentX, yCur + 22);
+
+            ctx.textAlign = "right";
+            ctx.fillStyle = isCute ? "#9333EA" : "#1D4ED8";
+            ctx.fillText(`฿${(items2.length * OTHER_BOARD_PRICE).toLocaleString()}`, contentX + contentW, yCur + 22);
+            yCur += 38;
+
+            const gap2X = 10;
+            const chip2W = (contentW - gap2X * (cols2 - 1)) / cols2;
+            ctx.font = "800 25px 'Sarabun', sans-serif";
+
+            items2.forEach((item, idx) => {
+                const r = Math.floor(idx / cols2);
+                const c = idx % cols2;
+                const x0 = contentX + c * (chip2W + gap2X);
+                const y0 = yCur + r * (chip2H + gap2Y);
+
+                roundedRectPath(ctx, x0, y0, chip2W, chip2H, 12);
+                ctx.fillStyle = isCute ? "#FAF5FF" : "#EFF6FF";
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = isCute ? "#E9D5FF" : "#BFDBFE";
+                ctx.stroke();
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = isCute ? "#7E22CE" : "#1D4ED8";
+                ctx.fillText(String(item.number), x0 + chip2W / 2, y0 + chip2H / 2 + 1);
+            });
+
+            yCur += rows2 * chip2H + Math.max(0, rows2 - 1) * gap2Y + 20;
+        }
+
+        // กล่องยอดรวมสีเขียว
+        roundedRectPath(ctx, contentX, yCur, contentW, totalBoxH, 16);
+        ctx.fillStyle = "#ECFDF5";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#6EE7B7";
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.font = "600 20px 'Sarabun', sans-serif";
+        ctx.fillStyle = "#166534";
+        const subLine = items2.length > 0
+            ? `รวม 2 แผง: 6 หลัก ${items6.length} ชุด + 00-99 ${items2.length} เลข`
+            : `รวมทั้งหมด: ${items6.length} ชุด (ชุดละ ${PRICE_PER_PAIR} บาท)`;
+        ctx.fillText(subLine, contentX + 20, yCur + 36, 405);
+
+        ctx.font = "800 25px 'Sarabun', sans-serif";
+        ctx.fillStyle = "#15803D";
+        ctx.fillText("ยอดที่ต้องโอน", contentX + 20, yCur + 74);
+
+        ctx.textAlign = "right";
+        ctx.font = "800 38px 'Sarabun', sans-serif";
+        ctx.fillStyle = "#15803D";
+        ctx.fillText(`${grandTotal.toLocaleString()} บาท`, contentX + contentW - 20, yCur + 70);
+
+        yCur += totalBoxH;
+
+        // เส้นปรุฉีกใบเสร็จพร้อมรอยบากข้าง
+        const divY = yCur + dividerH / 2;
+        ctx.fillStyle = outerBg;
+        ctx.beginPath();
+        ctx.arc(margin, divY, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(margin + cardW, divY, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.setLineDash([10, 8]);
+        ctx.strokeStyle = isCute ? "#F9A8D4" : "#CBD5E1";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(margin + 22, divY);
+        ctx.lineTo(margin + cardW - 22, divY);
+        ctx.stroke();
+        ctx.restore();
+
+        yCur += dividerH;
+
+        // ส่วนล่างแบบวางคู่ ซ้าย-ขวา: กล่องออมสินสีชมพู + การ์ด QR
+        const colGap = 18;
+        const qrW = 272;
+        const qrH = payRowH;
+        const bankW = contentW - qrW - colGap; // 398
+        const bankX = contentX;
+        const qrX = contentX + bankW + colGap;
+
+        // กล่องซ้าย: ธนาคารออมสิน (ชมพูละมุน)
+        roundedRectPath(ctx, bankX, yCur, bankW, payRowH, 18);
+        const pinkGrad = ctx.createLinearGradient(bankX, yCur, bankX, yCur + payRowH);
+        pinkGrad.addColorStop(0, "#FDF2F8");
+        pinkGrad.addColorStop(1, "#FCE7F3");
+        ctx.fillStyle = pinkGrad;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#F472B6";
+        ctx.stroke();
+
+        // ป้ายชื่อธนาคารออมสิน
+        const gsbBadgeW = 196;
+        const gsbBadgeH = 38;
+        roundedRectPath(ctx, bankX + 20, yCur + 20, gsbBadgeW, gsbBadgeH, 19);
+        ctx.fillStyle = "#DB2777";
+        ctx.fill();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "800 21px 'Sarabun', sans-serif";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText("ธนาคารออมสิน", bankX + 20 + gsbBadgeW / 2, yCur + 20 + gsbBadgeH / 2 + 1);
+
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.font = "600 18px 'Sarabun', sans-serif";
+        ctx.fillStyle = "#9D174D";
+        ctx.fillText("เลขที่บัญชี", bankX + 22, yCur + 88);
+
+        ctx.font = "800 30px 'Sarabun', sans-serif";
+        ctx.fillStyle = "#831843";
+        ctx.fillText("020-1-25404-630", bankX + 22, yCur + 126, bankW - 40);
+
+        ctx.font = "800 22px 'Sarabun', sans-serif";
+        ctx.fillStyle = "#334155";
+        ctx.fillText("ชื่อบัญชี: นันท์ภสร ขอบรูป", bankX + 22, yCur + 164, bankW - 40);
+
+        // เส้นคั่นบางสีชมพู
+        ctx.strokeStyle = "#F9A8D4";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bankX + 20, yCur + 186);
+        ctx.lineTo(bankX + bankW - 20, yCur + 186);
+        ctx.stroke();
+
+        // กล่องย้ำยอดโอนด้านล่างซ้าย
+        roundedRectPath(ctx, bankX + 18, yCur + 204, bankW - 36, 84, 14);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#F472B6";
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.font = "600 18px 'Sarabun', sans-serif";
+        ctx.fillStyle = "#9D174D";
+        ctx.fillText("สแกน QR ข้างๆ จ่ายได้ทุกธนาคาร", bankX + bankW / 2, yCur + 234);
+
+        ctx.font = "800 24px 'Sarabun', sans-serif";
+        ctx.fillStyle = "#BE185D";
+        ctx.fillText(`กรุณาระบุยอด ${grandTotal.toLocaleString()} บาท`, bankX + bankW / 2, yCur + 269, bankW - 52);
+
+        // กล่องขวา: การ์ด THAI QR (ตัด PromptPay ออกแล้ว)
+        ctx.save();
+        roundedRectPath(ctx, qrX, yCur, qrW, qrH, 16);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        ctx.clip();
+        if (billQrImgObj.complete && billQrImgObj.naturalWidth > 0) {
+            ctx.drawImage(billQrImgObj, qrX, yCur, qrW, qrH);
+        } else {
+            ctx.fillStyle = "#F8FAFC";
+            ctx.fillRect(qrX, yCur, qrW, qrH);
+            ctx.fillStyle = "#64748B";
+            ctx.font = "600 18px 'Sarabun', sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("กำลังโหลด QR...", qrX + qrW / 2, yCur + qrH / 2);
+        }
+        ctx.restore();
+
+        roundedRectPath(ctx, qrX, yCur, qrW, qrH, 16);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = isCute ? "#F9A8D4" : "#CBD5E1";
+        ctx.stroke();
+
+        yCur += payRowH;
+
+        if (isCute) {
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.font = "800 20px 'Sarabun', sans-serif";
+            ctx.fillStyle = "#BE185D";
+            ctx.fillText("ขอให้เฮงๆ รวยๆ ถูกรางวัลใหญ่จ้า ✨", W / 2, yCur + 29);
+        }
+    }
+
+    function canvasToBlob(canvas) {
+        return new Promise((resolve, reject) => {
+            canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Canvas toBlob failed")), "image/png");
+        });
+    }
+
+    function triggerCanvasDownload(canvas, name) {
+        const cleanName = String(name || "customer").replace(/[\\/:*?"<>|]/g, "_");
+        const link = document.createElement("a");
+        link.download = `บิล_คุณ${cleanName}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+    }
+
+    async function copyPersonBillImage() {
+        const name = document.getElementById("personSelect").value;
+        if (!name) {
+            alert("กรุณาเลือกลูกค้าก่อนก๊อปปี้รูปบิลครับ");
+            return;
+        }
+        const canvas = document.getElementById("personBillCanvas");
+        if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
+            triggerCanvasDownload(canvas, name);
+            showToast("อุปกรณ์นี้ไม่รองรับก๊อปปี้รูปตรงๆ กำลังดาวน์โหลดรูปให้แทนครับ");
+            return;
+        }
+        try {
+            const item = new ClipboardItem({ "image/png": canvasToBlob(canvas) });
+            await navigator.clipboard.write([item]);
+            showToast("ก๊อปปี้รูปบิล + QR แล้ว! กดวางในแชทได้เลยครับ");
+        } catch (err) {
+            console.warn("Clipboard image write fallback:", err);
+            triggerCanvasDownload(canvas, name);
+            showToast("ก๊อปปี้รูปไม่สำเร็จในเบราว์เซอร์นี้ ดาวน์โหลดรูปให้แทนแล้วครับ");
+        }
+    }
+
+    async function shareOrDownloadPersonBillImage() {
+        const name = document.getElementById("personSelect").value;
+        if (!name) {
+            alert("กรุณาเลือกลูกค้าก่อนบันทึกรูปบิลครับ");
+            return;
+        }
+        const canvas = document.getElementById("personBillCanvas");
+        const cleanName = String(name).replace(/[\\/:*?"<>|]/g, "_");
+        const filename = `บิล_คุณ${cleanName}.png`;
+
+        try {
+            const blob = await canvasToBlob(canvas);
+            const file = new File([blob], filename, { type: "image/png" });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({
+                    files: [file],
+                    title: `บิลแจ้งยอด คุณ ${name}`
+                });
+                return;
+            }
+        } catch (err) {
+            if (err && err.name === "AbortError") return;
+        }
+        triggerCanvasDownload(canvas, name);
+        showToast("บันทึกรูปบิล + QR เรียบร้อยแล้ว!");
     }
 
     function copyPersonSummary() {
@@ -1556,26 +2257,52 @@
         }
         const textToCopy = document.getElementById("personSummaryText").innerText;
         navigator.clipboard.writeText(textToCopy).then(() => {
-            showToast("คัดลอกบิลส่งลูกค้าเรียบร้อยแล้ว");
+            showToast("คัดลอกบิลข้อความส่งลูกค้าเรียบร้อยแล้ว");
         });
     }
 
-    function markPersonAllPaid() {
+    async function markPersonAllPaid() {
         const name = document.getElementById("personSelect").value;
         if (!name) return;
 
-        let count = 0;
+        let count6 = 0;
         tickets.forEach(t => {
             if (t.customer === name && !t.isPaid) {
                 t.isPaid = true;
-                count++;
+                count6++;
             }
         });
 
-        if (count > 0) {
-            save();
+        const combineWrap = document.getElementById("combineOtherBoardWrap");
+        const chkCombine = document.getElementById("chkCombineOtherBoard");
+        const shouldCombineOther = combineWrap && !combineWrap.classList.contains("d-none") && chkCombine && chkCombine.checked;
+        let count2 = 0;
+
+        if (shouldCombineOther && typeof firebase !== "undefined") {
+            const key = normalizeCustomerKey(name);
+            const otherMatches = otherBoardTickets.filter(t => t.customer && !t.isPaid && normalizeCustomerKey(t.customer) === key);
+            if (otherMatches.length > 0) {
+                const updates = {};
+                otherMatches.forEach(item => {
+                    updates[`lotto/tickets/${item.number}/isPaid`] = true;
+                });
+                try {
+                    await firebase.database().ref().update(updates);
+                    count2 = otherMatches.length;
+                } catch (err) {
+                    console.error("Failed updating 00-99 tickets:", err);
+                }
+            }
+        }
+
+        if (count6 > 0) {
+            await save();
             personModalInstance.hide();
-            showToast(`รับเงินคุณ ${name} ครบ ${count} ชุด เรียบร้อยแล้ว!`);
+            if (count2 > 0) {
+                showToast(`รับเงินคุณ ${name} ครบทั้ง 2 แผง (6 หลัก ${count6} ชุด + 00-99 อีก ${count2} เลข) แล้ว!`);
+            } else {
+                showToast(`รับเงินคุณ ${name} ครบ ${count6} ชุด เรียบร้อยแล้ว!`);
+            }
         }
     }
 
