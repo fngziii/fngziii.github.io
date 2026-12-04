@@ -591,8 +591,22 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body px-4 pb-4">
+                <!-- แบ็คอัพออนไลน์รายงวด (Firebase Cloud) -->
+                <div class="p-3 rounded-4 mb-3 border" style="background: #f0f9ff; border-color: #bae6fd !important;">
+                    <div class="mb-2">
+                        <div class="fw-bold text-dark"><i class="fas fa-cloud-upload-alt text-primary me-1"></i> แบ็คอัพออนไลน์รายงวด</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">สำรองอัตโนมัติทุกครั้งที่เริ่มงวดใหม่ (เก็บย้อนหลังสูงสุด 30 งวด)</div>
+                    </div>
+                    <button type="button" class="btn btn-primary w-100 py-2 fw-bold rounded-btn shadow-sm mb-2" id="btnCloudBackupNow" onclick="saveCloudBackupManual()">
+                        <i class="fas fa-cloud-upload-alt me-1"></i> สำรองข้อมูลขึ้นออนไลน์ตอนนี้
+                    </button>
+                    <div id="cloudBackupList" class="d-flex flex-column gap-2" style="max-height: 220px; overflow-y: auto;">
+                        <div class="text-center text-muted small py-2">กำลังโหลดรายการแบ็คอัพ...</div>
+                    </div>
+                </div>
+
                 <div class="d-grid gap-2 mb-3">
-                    <button type="button" class="btn btn-primary py-2 fw-bold rounded-btn shadow-sm" onclick="exportBackup()">
+                    <button type="button" class="btn btn-outline-primary py-2 fw-bold rounded-btn" onclick="exportBackup()">
                         <i class="fas fa-download me-2"></i>ดาวน์โหลดไฟล์แบคอัพ (.json)
                     </button>
                     <button type="button" class="btn btn-outline-primary py-2 fw-bold rounded-btn" onclick="copyBackupText()">
@@ -1349,17 +1363,20 @@ function clearData() {
 
     Swal.fire({
         title: 'ยืนยันการล้างข้อมูลขึ้นงวดใหม่?',
-        text: "ข้อมูลลูกค้าและการชำระเงินทั้งหมดจะหายไป ไม่สามารถกู้คืนได้!" + warnExtra,
+        text: "ระบบจะแบ็คอัพข้อมูลเดิมขึ้นออนไลน์ให้อัตโนมัติก่อนล้างแผง!" + warnExtra,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#dc3545',
         cancelButtonColor: '#6c757d',
-        confirmButtonText: 'ล้างข้อมูลทั้งหมด',
+        confirmButtonText: 'สำรองและล้างข้อมูล',
         cancelButtonText: 'ยกเลิก'
-    }).then((result) => {
+    }).then(async (result) => {
         if (result.isConfirmed) {
+            if (tickets.some(t => t.customer)) {
+                await saveCloudBackupSnapshot("auto_new_period");
+            }
             resetTickets();
-            Swal.fire({ title: 'ล้างข้อมูลสำเร็จ!', icon: 'success', timer: 1500, showConfirmButton: false });
+            Swal.fire({ title: 'สำรองและล้างข้อมูลสำเร็จ!', icon: 'success', timer: 1600, showConfirmButton: false });
         }
     });
 }
@@ -2097,10 +2114,190 @@ function showSummary() {
     bootstrap.Modal.getOrCreateInstance(document.getElementById('summaryModal')).show();
 }
 
-// --- แบคอัพและกู้คืนข้อมูล ---
+// --- แบคอัพและกู้คืนข้อมูล (ออนไลน์ + ไฟล์) ---
+let cloudBackupsCache = {};
+
+function getCloudBackupReasonBadge(reason) {
+    if (reason === "auto_new_period") return `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">อัตโนมัติก่อนเริ่มงวดใหม่</span>`;
+    if (reason === "before_restore") return `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">สำรองก่อนกู้คืน</span>`;
+    return `<span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">กดสำรองเอง</span>`;
+}
+
+async function saveCloudBackupSnapshot(reason = "manual") {
+    if (!firebaseEnabled || !db) return false;
+    try {
+        const ref = db.ref("lottoBackups/twoDigit");
+        const id = "bk_" + Date.now();
+        const soldCount = tickets.filter(t => t.customer).length;
+        const paidCount = tickets.filter(t => t.customer && t.isPaid).length;
+
+        const payload = {
+            id,
+            drawDate: currentDrawDate || "",
+            savedAt: new Date().toISOString(),
+            reason,
+            totalCount: tickets.length,
+            soldCount,
+            paidCount,
+            paidAmount: paidCount * PRICE,
+            tickets: JSON.parse(JSON.stringify(tickets))
+        };
+
+        await ref.child(id).set(payload);
+
+        const snap = await ref.once("value");
+        const all = snap.val() || {};
+        const keys = Object.keys(all).sort((a, b) => new Date(all[b].savedAt || 0) - new Date(all[a].savedAt || 0));
+        if (keys.length > 30) {
+            const removals = {};
+            keys.slice(30).forEach(k => { removals[k] = null; });
+            await ref.update(removals);
+        }
+        return true;
+    } catch (err) {
+        console.error("Cloud backup error:", err);
+        return false;
+    }
+}
+
+async function saveCloudBackupManual() {
+    if (!firebaseEnabled || !db) {
+        Swal.fire({ icon: 'warning', title: 'ยังไม่ได้เชื่อมต่อ Cloud', text: 'ไม่สามารถสำรองขึ้นออนไลน์ในโหมดออฟไลน์ได้ครับ' });
+        return;
+    }
+    const btn = document.getElementById("btnCloudBackupNow");
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> กำลังสำรองขึ้น Cloud...`;
+    const ok = await saveCloudBackupSnapshot("manual");
+    btn.disabled = false;
+    btn.innerHTML = orig;
+    if (ok) {
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'สำรองข้อมูลขึ้นออนไลน์เรียบร้อย!', showConfirmButton: false, timer: 2000 });
+        loadCloudBackupsList();
+    } else {
+        Swal.fire({ icon: 'error', title: 'สำรองขึ้นออนไลน์ไม่สำเร็จ' });
+    }
+}
+
+async function loadCloudBackupsList() {
+    const listEl = document.getElementById("cloudBackupList");
+    if (!listEl) return;
+    if (!firebaseEnabled || !db) {
+        listEl.innerHTML = `<div class="text-center text-muted small py-2">โหมดออฟไลน์ ไม่สามารถเชื่อมต่อ Cloud ได้</div>`;
+        return;
+    }
+
+    listEl.innerHTML = `<div class="text-center text-muted small py-2"><span class="spinner-border spinner-border-sm me-1"></span> กำลังโหลดรายการแบ็คอัพ...</div>`;
+    try {
+        const snap = await db.ref("lottoBackups/twoDigit").once("value");
+        cloudBackupsCache = snap.val() || {};
+        const items = Object.values(cloudBackupsCache).sort((a, b) => new Date(b.savedAt || 0) - new Date(a.savedAt || 0));
+
+        if (items.length === 0) {
+            listEl.innerHTML = `<div class="text-center text-muted small py-2 bg-white rounded-3 border">ยังไม่มีประวัติแบ็คอัพออนไลน์ครับ</div>`;
+            return;
+        }
+
+        listEl.innerHTML = items.map(item => {
+            const label = item.drawDate ? `งวด ${item.drawDate}` : "ไม่ระบุงวด";
+            const dt = item.savedAt ? new Date(item.savedAt).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : "-";
+            return `
+                <div class="bg-white p-2 px-3 rounded-3 border shadow-sm">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <div class="fw-bold text-dark small">${escapeHtml(label)}</div>
+                        ${getCloudBackupReasonBadge(item.reason)}
+                    </div>
+                    <div class="text-muted mb-2" style="font-size: 0.76rem;">
+                        ขาย ${item.soldCount || 0}/${item.totalCount || 100} เลข • รับเงิน ฿${(item.paidAmount || 0).toLocaleString()} • ${dt}
+                    </div>
+                    <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-sm btn-success fw-bold flex-fill py-1" onclick="restoreCloudBackup('${escapeHtml(item.id)}')">
+                            <i class="fas fa-undo me-1"></i> กู้คืน
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary fw-bold py-1 px-2" onclick="downloadCloudBackup('${escapeHtml(item.id)}')" title="ดาวน์โหลดไฟล์ .json">
+                            <i class="fas fa-download"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger fw-bold py-1 px-2" onclick="deleteCloudBackup('${escapeHtml(item.id)}')" title="ลบ">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    } catch (err) {
+        console.error("Load cloud backups error:", err);
+        listEl.innerHTML = `<div class="text-center text-danger small py-2">โหลดรายการไม่สำเร็จ: ${escapeHtml(err.message)}</div>`;
+    }
+}
+
+function restoreCloudBackup(id) {
+    const item = cloudBackupsCache[id];
+    if (!item || !Array.isArray(item.tickets)) return;
+    const label = item.drawDate ? `งวด ${item.drawDate}` : "ไม่ระบุงวด";
+
+    Swal.fire({
+        title: `กู้คืนข้อมูล "${label}"?`,
+        text: `ขายแล้ว ${item.soldCount || 0} เลข (ระบบจะสำรองข้อมูลปัจจุบันขึ้นออนไลน์ไว้ให้ก่อนกู้คืน)`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#198754',
+        confirmButtonText: 'ยืนยัน กู้คืนเลย',
+        cancelButtonText: 'ยกเลิก'
+    }).then(async (res) => {
+        if (!res.isConfirmed) return;
+        if (tickets.some(t => t.customer)) {
+            await saveCloudBackupSnapshot("before_restore");
+        }
+        tickets = normalizeTicketsArray(item.tickets);
+        if (typeof item.drawDate === "string") saveDrawDate(item.drawDate);
+        save();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('backupModal')).hide();
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `กู้คืนข้อมูล "${label}" สำเร็จ!`, showConfirmButton: false, timer: 2200 });
+    });
+}
+
+function downloadCloudBackup(id) {
+    const item = cloudBackupsCache[id];
+    if (!item) return;
+    const jsonStr = JSON.stringify({
+        app: "lotto-00-99",
+        drawDate: item.drawDate || "",
+        exportedAt: item.savedAt || new Date().toISOString(),
+        tickets: item.tickets
+    }, null, 2);
+    const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+    const safeDate = item.drawDate ? item.drawDate.replace(/[\\/:*?"<>|]/g, "-") : "backup";
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `backup_lotto_00-99_${safeDate}.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+}
+
+function deleteCloudBackup(id) {
+    const item = cloudBackupsCache[id];
+    if (!item || !db) return;
+    const label = item.drawDate ? `งวด ${item.drawDate}` : "รายการนี้";
+    Swal.fire({
+        title: `ลบแบ็คอัพ "${label}"?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc3545',
+        confirmButtonText: 'ลบเลย',
+        cancelButtonText: 'ยกเลิก'
+    }).then(async (res) => {
+        if (!res.isConfirmed) return;
+        await db.ref(`lottoBackups/twoDigit/${id}`).remove();
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'ลบประวัติแบ็คอัพแล้ว', showConfirmButton: false, timer: 1800 });
+        loadCloudBackupsList();
+    });
+}
+
 function openBackupModal() {
     document.getElementById("pasteBackupTextarea").value = "";
     bootstrap.Modal.getOrCreateInstance(document.getElementById('backupModal')).show();
+    loadCloudBackupsList();
 }
 
 function buildBackupJSON() {
